@@ -5,7 +5,7 @@ import "./style.css";
 import { DEFAULTS, type Options } from "./engine/stamp";
 import { preview, toCanvas } from "./preview";
 import type { Job, Reply, Result } from "./protocol";
-import { type Viewer, view } from "./viewer";
+import { type Viewer, snapshot, view } from "./viewer";
 import { zip } from "./zip";
 
 /** The finished stamp with its downloads. */
@@ -141,7 +141,8 @@ function reset(): void {
 
 // ---------- the result
 async function show(r: Result, a: Options): Promise<void> {
-  const pv = await preview(r, r.renders.map(toCanvas), a);
+  const shot = await snapshot([{ stl: r.stampStl, colour: 0x8fa9bf }], 800, 1100);
+  const pv = await preview(r, r.renders.map(toCanvas), a, shot);
   const m: Made = {
     r, preview: pv,
     urls: {

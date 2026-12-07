@@ -135,12 +135,23 @@ describe("makeStamp", () => {
     expect(volume(recessed.stamp)).toBeGreaterThan(volume(raised.stamp));
   });
 
-  it("thickens hairlines, or only warns", () => {
-    const fixed = makeStamp(mark(400, 2), "fine", DEFAULTS);
-    expect(fixed.fixes.some((f) => f.startsWith("lines thickened"))).toBe(true);
-    const warned = makeStamp(mark(400, 2), "fine", { ...DEFAULTS, noAutofix: true });
+  it("keeps fine detail and thickens it, or only warns", () => {
+    const m = mark();
+    stroke(m, 150, 110, 250, 110, 1);                                 // a loose hairline, about 0.15 mm at this size
+    /** height of the hairline's piece in fired mm, or 0 if it's gone */
+    const hairline = (geom: G.Geom): number => {
+      const bb = G.pieces(geom).map((p) => G.bounds(p)).find((q) => q[2] - q[0] < 8 && q[3] - q[1] < 2);
+      return bb ? bb[3] - bb[1] : 0;
+    };
+    const fixed = makeStamp(m, "fine", DEFAULTS);
+    expect(fixed.fixes.some((f) => f.includes("fine detail(s) thickened"))).toBe(true);
+    expect(hairline(fixed.mark)).toBeGreaterThan(0.45);
+    expect(hairline(fixed.mark)).toBeLessThan(0.8);
+    const warned = makeStamp(m, "fine", { ...DEFAULTS, noAutofix: true });
     expect(warned.fixes).toEqual([]);
-    expect(warned.warnings.some((w) => w.startsWith("lines are"))).toBe(true);
+    expect(warned.warnings.some((w) => w.includes("thinner than"))).toBe(true);
+    expect(hairline(warned.mark)).toBeGreaterThan(0);
+    expect(hairline(warned.mark)).toBeLessThan(0.3);
   });
 
   it("drops specks", () => {

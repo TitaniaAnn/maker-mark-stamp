@@ -132,26 +132,31 @@ export function makeStamp(inkIn: Mask, name: string, a: Options): Stamp {
   const inkW = box.x1 - box.x0 + 1, inkH = box.y1 - box.y0 + 1;
   const mmPerPx = a.size / (a.fit === "width" ? inkW : a.fit === "height" ? inkH : Math.max(inkW, inkH));
   const px = (mm: number): number => mm / mmPerPx;
-  const target = a.minLine * 1.25;
-  let ink = R.pad(R.crop(inkIn, box.x0, box.y0, inkW, inkH), Math.ceil(px(target)) + 6);   // room for lines to grow
+  let ink = R.pad(R.crop(inkIn, box.x0, box.y0, inkW, inkH), Math.ceil(px(a.minLine)) + 6);   // room for lines to grow
 
-  let lineMm = R.strokeWidth(ink) * mmPerPx;
-  if (lineMm < a.minLine && !a.noAutofix) {
-    ink = R.dilate(ink, Math.max(1, px((target - lineMm) / 2)));
-    fixes.push(`lines thickened ${f2(lineMm)} -> ~${f2(target)} mm`);
-    lineMm = target;
-  } else if (lineMm < a.minLine) {
-    warnings.push(`lines are ${f2(lineMm)} mm fired (< ${g(a.minLine)})`);
+  // Fine detail is kept and grown to a width that prints and stamps, never thrown away.
+  // Only blobs too small to be anything but scan noise are dropped.
+  if (!a.noAutofix) {
+    const specks = R.dropSpecks(ink, 12, px(a.minLine * 0.2));
+    ink = specks.mask;
+    if (specks.count) fixes.push(`${specks.count} speck(s) removed`);
+    const fine = R.thickenFine(ink, px(a.minLine));
+    ink = fine.mask;
+    if (fine.count) {
+      fixes.push(`${fine.count} fine detail(s) thickened to ~${g(a.minLine)} mm`);
+      if (R.components(fine.mask).blobs.length < R.components(specks.mask).blobs.length) {
+        warnings.push("some fine details ran together at this size; a bigger mark keeps them apart");
+      }
+    }
+  } else {
+    const fine = R.thickenFine(ink, px(a.minLine)).count;
+    if (fine) warnings.push(`${fine} detail(s) are thinner than ${g(a.minLine)} mm fired and may not stamp`);
   }
+  if (!R.count(ink)) throw new Error("only specks found; check the ink threshold");
+  const lineMm = R.strokeWidth(ink) * mmPerPx;
 
   // ---- vector stage (fired mm, origin at the mark's lower-left)
   let mark = G.clean(maskToRings(ink, mmPerPx));
-  if (!a.noAutofix) {
-    const n0 = G.pieces(mark).length;
-    const kept = G.pieces(G.opening(mark, (a.minLine / 2) * 0.8)).filter((p) => G.area(p) > a.minLine ** 2);
-    mark = kept.flat();
-    if (kept.length < n0) fixes.push(`${n0 - kept.length} speck(s)/sub-${g(a.minLine)} mm sliver(s) removed`);
-  }
   if (!mark.length) throw new Error(`nothing left of the mark at ${g(a.size)} mm; make it bigger or lower the min line width`);
   const [ox, oy] = G.bounds(mark);
   mark = G.translate(mark, -ox, -oy);
