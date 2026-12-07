@@ -62,7 +62,7 @@ Same approach as ornament-forge. The stamp is a stack of flat layers, so the mes
 
 ## deploy
 
-**Cloudflare Containers** (Workers Paid plan): `cd cloudflare && npm i && npx wrangler deploy`.
+**Cloudflare Containers** (Workers Paid plan): from the repo root, `npm i `cd cloudflare && npm i && npx wrangler deploy``cd cloudflare && npm i && npx wrangler deploy` npx wrangler deploy`.
 
 - The page (`static/`) is served from Cloudflare's edge as Worker static assets, so it opens instantly even when the container is asleep. Only `/api/*` reaches the container.
 - The page pings `/api/health` as it loads, which starts the container while you're still picking a file.
