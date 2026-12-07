@@ -89,7 +89,7 @@ function options(): { a: Options; threshold: number } {
     ...DEFAULTS,
     shrink: num("shrink_pct") / 100, size: num("size"), fit: v.fit as Options["fit"],
     mode: v.mode as Options["mode"], shape: v.shape as Options["shape"], margin: num("margin"),
-    reliefDepth: num("relief_depth"), minLine: num("min_line"), handle: num("handle"), handleHeight: num("handle_height"),
+    reliefDepth: num("relief_depth"), taper: num("taper"), minLine: num("min_line"), handle: num("handle"), handleHeight: num("handle_height"),
     noMirror: v.no_mirror !== undefined, noAutofix: v.no_autofix !== undefined,
   };
   return { a, threshold: num("threshold") };

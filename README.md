@@ -32,7 +32,7 @@ Try it with `examples/sample_mark.png`. A stamp takes about half a second.
 
 - lines under 0.6 mm get thickened; finer detail than that fills with clay
 - specks and slivers too small to stamp get dropped
-- the relief narrows towards its tip (draft), so the stamp lets go of the clay
+- the relief tapers like a cutter blade: the tip is the mark's true size and the base is 0.5 mm wider per side, so fine lines don't snap off and the stamp lets go of the clay
 
 "warn only" turns the first two off and reports problems instead.
 

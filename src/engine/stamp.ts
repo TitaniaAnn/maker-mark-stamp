@@ -33,8 +33,8 @@ export interface Options {
   noAutofix: boolean;
   // stamp, green mm
   reliefDepth: number;
-  /** how much the relief narrows towards its tip, per side */
-  draft: number;
+  /** how much wider the relief is at the plate than at its tip, per side. The tip is the mark's true size. */
+  taper: number;
   /** thickness of the face plate */
   plate: number;
   /** handle diameter (shrinks to fit a small face) */
@@ -45,7 +45,7 @@ export interface Options {
 export const DEFAULTS: Options = {
   shrink: 0.12, size: 20, fit: "max", mode: "raised", shape: "outline", margin: 1.5, noMirror: false,
   minLine: 0.6, noAutofix: false,
-  reliefDepth: 1.5, draft: 0.3, plate: 2, handle: 14, handleHeight: 25,
+  reliefDepth: 1.5, taper: 0.5, plate: 2, handle: 14, handleHeight: 25,
 };
 
 /** A shape for the stamp-face drawing in the preview. */
@@ -108,9 +108,13 @@ export function buildStamp(markF: Geom, faceF: Geom, a: Options): { stamp: Part;
   }
   layers.push({ shape: face, z0: z, z1: z + a.plate });
   z += a.plate;
-  const m = Math.max(3, Math.floor(a.reliefDepth / 0.2));
+  // The relief tapers like a cutter blade: widest where it meets the plate, the mark's true size at the
+  // tip. A wide base keeps fine lines from snapping off and lets the stamp pull out of the clay cleanly.
+  // It stays just inside the face edge, a little more at each step, so no two outlines share an edge.
+  const m = Math.max(4, Math.ceil(a.reliefDepth / 0.15));
   for (let i = 0; i < m; i++) {
-    const layer = G.buffer(relief, (-a.draft * (i + 0.5)) / m);    // draft, so the stamp lets go of the clay
+    const t = (i + 0.5) / m;                                       // 0 at the plate, 1 at the tip
+    const layer = G.intersection(G.buffer(relief, a.taper * (1 - t)), G.buffer(face, -0.1 - 0.2 * t));
     if (!layer.length) break;
     layers.push({ shape: layer, z0: z, z1: z + a.reliefDepth / m });
     z += a.reliefDepth / m;
@@ -156,7 +160,6 @@ export function makeStamp(inkIn: Mask, name: string, a: Options): Stamp {
   // ---- 3D
   const { stamp, face, relief, handle } = buildStamp(mark, faceF, a);
   if (!stamp.watertight) warnings.push("the mesh is not watertight; run it through your slicer's repair");
-  if (a.reliefDepth < 2 * a.draft) warnings.push("relief is shallow for this much draft; fine lines may come out faint");
 
   const pressed = a.mode === "raised" ? mark : G.difference(faceF, mark);
   const renders = renderImpression(pressed, faceF, a.reliefDepth * (1 - a.shrink));

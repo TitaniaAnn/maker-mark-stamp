@@ -79,6 +79,25 @@ describe("stamp", () => {
     expect(volume(stamp)).toBeGreaterThan(Math.PI * 49 * 25 * 0.95 + side * side * 2 * 0.95);
   });
 
+  it("tapers the relief: true size at the tip, wider at the plate", () => {
+    const face = faceShape(G.box(0, 0, 20, 20), "rect", 1.5), bar = G.box(8, 4, 10, 16);    // a 2 mm line
+    const widthAt = (taper: number, where: "tip" | "base"): number => {
+      const { stamp } = buildStamp(bar, face, { ...DEFAULTS, taper });
+      const top = stamp.max[2], z = where === "tip" ? top : top - DEFAULTS.reliefDepth + 0.01;
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < stamp.vertices.length; i += 3) {
+        if (Math.abs(stamp.vertices[i + 2] - z) < 0.02) { lo = Math.min(lo, stamp.vertices[i]); hi = Math.max(hi, stamp.vertices[i]); }
+      }
+      return hi - lo;
+    };
+    const line = 2 / 0.88;
+    expect(widthAt(0.5, "tip")).toBeGreaterThanOrEqual(line - 0.01);
+    expect(widthAt(0.5, "tip")).toBeLessThan(line + 0.12);
+    expect(widthAt(0.5, "base")).toBeGreaterThan(line + 0.85);
+    expect(widthAt(0, "tip")).toBeCloseTo(line, 1);
+    expect(buildStamp(bar, face, DEFAULTS).stamp.watertight).toBe(true);
+  });
+
   it("mirrors the mark unless told not to", () => {
     const lop = G.box(0, 0, 4, 20), face = faceShape(G.box(0, 0, 20, 20), "rect", 1.5);   // a bar on the left
     const where = (noMirror: boolean): number => G.centroid(buildStamp(lop, face, { ...DEFAULTS, noMirror }).relief)[0];
