@@ -1,6 +1,6 @@
 # maker mark stamp
 
-Your maker's mark as a PNG in, a printable clay stamp out.
+Your maker's mark as a PNG or JPEG in, a printable clay stamp out.
 
 Drop in the mark, set your clay's shrinkage and how big the mark should be on the fired pot, and get:
 

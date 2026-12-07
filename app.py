@@ -1,5 +1,5 @@
 """
-maker mark stamp web: upload a maker's mark PNG -> clay stamp STL.
+maker mark stamp web: upload a maker's mark PNG or JPEG -> clay stamp STL.
 
     pip install -r requirements.txt
     uvicorn app:app --reload          # http://localhost:8000

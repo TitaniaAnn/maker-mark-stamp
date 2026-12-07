@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-maker mark stamp: logo / line-art PNG -> clay stamp.
+maker mark stamp: logo / line-art PNG or JPEG -> clay stamp.
 
     python3 maker_mark_stamp.py mark.png --shrink 0.12 --size 20
 
@@ -42,9 +42,11 @@ def disk(r):
 
 
 def load_ink(path, threshold):
-    img = cv2.imread(path, cv2.IMREAD_UNCHANGED)
+    img = cv2.imread(path, cv2.IMREAD_UNCHANGED)                 # keeps transparency, ignores EXIF rotation
     if img is None:
-        sys.exit(f"can't read {path}")
+        sys.exit(f"can't read {path} (PNG and JPEG both work)")
+    if img.ndim == 2 or img.shape[2] != 4:                       # nothing transparent to keep: read it again upright,
+        img = cv2.imread(path, cv2.IMREAD_ANYCOLOR | cv2.IMREAD_ANYDEPTH)   # the way a phone photo was meant to be seen
     if img.dtype != np.uint8:                                    # 16-bit PNG
         img = cv2.convertScaleAbs(img, alpha=255.0 / np.iinfo(img.dtype).max)
     alpha = None
@@ -382,8 +384,8 @@ def make_preview(path, name, mark_f, stamp, face, relief, handle, a, fixes, rend
 # ======================================================================= main
 def build_parser():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("png")
-    ap.add_argument("--name", help="output name (default: png filename)")
+    ap.add_argument("image", help="PNG or JPEG")
+    ap.add_argument("--name", help="output name (default: image filename)")
     ap.add_argument("--out", default=".", help="parent output folder")
     ap.add_argument("--shrink", type=float, required=True, help="total shrinkage, e.g. 0.12")
     ap.add_argument("--size", type=float, default=20, help="size of the mark on the fired pot, mm, on the --fit axis")
@@ -408,10 +410,10 @@ def build_parser():
 
 
 def run(a, progress=None):
-    """Process a.png per the options. Returns a list with one result dict (a list, so a
+    """Process a.image per the options. Returns a list with one result dict (a list, so a
     sheet of several marks can be added later without changing callers)."""
-    name = a.name or os.path.splitext(os.path.basename(a.png))[0]
-    ink = load_ink(a.png, a.threshold)
+    name = a.name or os.path.splitext(os.path.basename(a.image))[0]
+    ink = load_ink(a.image, a.threshold)
     if progress:
         progress(0, 1, name)
     try:
