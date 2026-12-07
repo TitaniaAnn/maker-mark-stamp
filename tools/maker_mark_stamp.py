@@ -281,9 +281,11 @@ def build_stamp(mark_f, face_f, a):
             layers.append((inset[0], z, z + depth / n))
         z += depth / n
     layers.append((face, z, z + a.plate)); z += a.plate
-    m = max(3, int(a.relief_depth / 0.2))
+    # the relief tapers like a cutter blade: widest at the plate, the mark's true size at the tip
+    m = max(4, math.ceil(a.relief_depth / 0.15))
     for i in range(m):
-        layer = relief.buffer(-a.draft * (i + 0.5) / m, **J)     # draft, so the stamp lets go of the clay
+        t = (i + 0.5) / m                                        # 0 at the plate, 1 at the tip
+        layer = relief.buffer(a.taper * (1 - t), **J).intersection(face.buffer(-0.1 - 0.2 * t, **J))
         if layer.is_empty:
             break
         layers.append((layer, z, z + a.relief_depth / m)); z += a.relief_depth / m
@@ -402,7 +404,7 @@ def build_parser():
     g.add_argument("--no-autofix", action="store_true", help="only warn, change nothing")
     g = ap.add_argument_group("stamp (green mm)")
     g.add_argument("--relief-depth", type=float, default=1.5)
-    g.add_argument("--draft", type=float, default=0.3, help="how much the relief narrows towards its tip, per side")
+    g.add_argument("--taper", type=float, default=0.5, help="how much wider the relief is at the plate than at its tip, per side")
     g.add_argument("--plate", type=float, default=2.0, help="thickness of the face plate")
     g.add_argument("--handle", type=float, default=14.0, help="handle diameter (shrinks to fit a small face)")
     g.add_argument("--handle-height", type=float, default=25.0)
@@ -466,8 +468,6 @@ def process(ink, name, a):
     stamp.export(P("stamp.stl"))
     if not stamp.is_watertight:
         warns.append("the mesh is not watertight; run it through your slicer's repair")
-    if a.relief_depth < 2 * a.draft:
-        warns.append("relief is shallow for this much draft; fine lines may come out faint")
     write_svg(mark, P("mark.svg"))
 
     pressed = mark if a.mode == "raised" else face.difference(mark)
