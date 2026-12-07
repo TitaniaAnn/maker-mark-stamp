@@ -87,7 +87,7 @@
   <form class="panel" id="form">
     <div id="drop">
       <div id="dropMsg"><b>drop your mark here</b><br><small>or click to choose. PNG or JPEG, dark mark on white, ~600 px across.</small></div>
-      <input type="file" id="file" accept="image/png,image/jpeg" hidden>
+      <input type="file" id="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" hidden>
     </div>
 
     <fieldset>
@@ -179,7 +179,7 @@ document.addEventListener("paste", ev => {
   if (f) pick(f);
 });
 function pick(f) {
-  if (!f || !/image\/(png|jpeg)/.test(f.type)) { status("that's not a PNG or JPEG.", "err"); return; }
+  if (!f || !(/image\/(png|jpe?g)/.test(f.type) || /\.(png|jpe?g)$/i.test(f.name))) { status("that's not a PNG or JPEG.", "err"); return; }
   file = f;
   $("#dropMsg").innerHTML = `<img src="${URL.createObjectURL(f)}" alt=""><small>${esc(f.name)} · click to change</small>`;
   go.disabled = false; status("");
