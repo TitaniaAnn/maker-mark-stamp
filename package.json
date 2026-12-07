@@ -1,5 +1,5 @@
 {
-  "name": "maker-mark-stamp-cloudflare",
+  "name": "maker-mark-stamp",
   "private": true,
   "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev" },
   "devDependencies": { "wrangler": "^4" }
