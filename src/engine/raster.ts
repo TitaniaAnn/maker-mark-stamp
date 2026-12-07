@@ -272,3 +272,54 @@ export function thickenThin(m: Mask, minPx: number): { mask: Mask; count: number
   for (let i = 0; i < grown.data.length; i++) grown.data[i] |= m.data[i];
   return { mask: close(grown, r * 0.5), count: n };
 }
+
+/** Grow every stroke, dot and dash narrower than minPx up to about minPx, each by just what it lacks,
+ *  and leave the rest of the mask alone. Returns how many details grew. */
+export function thickenFine(m: Mask, minPx: number): { mask: Mask; count: number } {
+  const opened = open(m, (minPx / 2) * 0.9), thin = mask(m.w, m.h);
+  for (let i = 0; i < thin.data.length; i++) thin.data[i] = m.data[i] & (1 - opened.data[i]);
+  const whole = components(m), parts = components(thin), d2 = sqDist(m, 0);
+  // a whole shape that vanished under the opening has no thick part to hang on to
+  const thick = new Uint8Array(whole.blobs.length);
+  for (let i = 0; i < m.data.length; i++) if (opened.data[i]) thick[whole.labels[i]] = 1;
+  const loose = new Uint8Array(parts.blobs.length), half = new Float32Array(parts.blobs.length);
+  for (let i = 0; i < m.data.length; i++) {
+    const p = parts.labels[i];
+    if (!p) continue;
+    if (!thick[whole.labels[i]]) loose[p] = 1;
+    if (d2[i] > half[p]) half[p] = d2[i];
+  }
+  // a corner trimmed by the opening is small and stubby; a line is long
+  const STEPS = 4, grow = new Uint8Array(parts.blobs.length);
+  let count = 0;
+  parts.blobs.forEach((b, p) => {
+    if (!p || !(loose[p] || (b.area > 0.35 * minPx * minPx && Math.max(b.w, b.h) > 0.9 * minPx))) return;
+    const lacks = (minPx - (2 * Math.sqrt(half[p]) - 1)) / 2;
+    if (lacks < 0.5) return;
+    grow[p] = Math.min(STEPS, Math.max(1, Math.ceil((lacks / (minPx / 2)) * STEPS)));
+    count++;
+  });
+  if (!count) return { mask: m, count: 0 };
+  const out = mask(m.w, m.h);
+  out.data.set(m.data);
+  for (let step = 1; step <= STEPS; step++) {
+    const pick = mask(m.w, m.h);
+    let any = false;
+    for (let i = 0; i < pick.data.length; i++) if (grow[parts.labels[i]] === step) { pick.data[i] = 1; any = true; }
+    if (!any) continue;
+    const grown = dilate(pick, Math.max(1, ((minPx / 2) * step) / STEPS));
+    for (let i = 0; i < out.data.length; i++) out.data[i] |= grown.data[i];
+  }
+  return { mask: out, count };
+}
+
+/** Drop blobs too small to be anything but scan noise. Returns how many went. */
+export function dropSpecks(m: Mask, minArea: number, minSpan: number): { mask: Mask; count: number } {
+  const { labels, blobs } = components(m);
+  const gone = blobs.map((b, i) => i > 0 && (b.area < minArea || Math.max(b.w, b.h) < minSpan));
+  const count = gone.filter(Boolean).length;
+  if (!count) return { mask: m, count: 0 };
+  const out = mask(m.w, m.h);
+  for (let i = 0; i < out.data.length; i++) out.data[i] = m.data[i] && !gone[labels[i]] ? 1 : 0;
+  return { mask: out, count };
+}

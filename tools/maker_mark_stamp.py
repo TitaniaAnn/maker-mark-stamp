@@ -71,6 +71,41 @@ def stroke_width_px(ink):
     return 2 * float(np.median(ridge)) if ridge.size else 2.0
 
 
+def drop_specks(ink, min_area, min_span):
+    """Drop blobs too small to be anything but scan noise. Returns (mask, how many went)."""
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
+    gone = np.zeros(n, bool)
+    gone[1:] = (stats[1:, cv2.CC_STAT_AREA] < min_area) | (np.maximum(stats[1:, cv2.CC_STAT_WIDTH], stats[1:, cv2.CC_STAT_HEIGHT]) < min_span)
+    return (ink & ~gone[lab]).astype(np.uint8), int(gone.sum())
+
+
+def thicken_fine(ink, min_px):
+    """Grow every stroke, dot and dash narrower than min_px up to about min_px, each by just what it
+    lacks, and leave the rest alone. Returns (mask, how many details grew)."""
+    opened = cv2.morphologyEx(ink, cv2.MORPH_OPEN, disk(min_px / 2 * 0.9))
+    thin = ink & (1 - opened)
+    _, whole = cv2.connectedComponents(ink, connectivity=8)
+    n, parts, stats, _ = cv2.connectedComponentsWithStats(thin, connectivity=8)
+    d = cv2.distanceTransform(ink, cv2.DIST_L2, 5)
+    thick = np.zeros(whole.max() + 1, bool); thick[whole[opened > 0]] = True
+    loose = np.zeros(n, bool); loose[parts[(thin > 0) & ~thick[whole]]] = True   # a whole shape the opening erased
+    half = np.zeros(n); np.maximum.at(half, parts.ravel(), d.ravel())
+    steps, grow = 4, np.zeros(n, np.uint8)
+    for p in range(1, n):
+        a, w, h = stats[p, cv2.CC_STAT_AREA], stats[p, cv2.CC_STAT_WIDTH], stats[p, cv2.CC_STAT_HEIGHT]
+        if not (loose[p] or (a > 0.35 * min_px ** 2 and max(w, h) > 0.9 * min_px)):
+            continue                                             # a corner trimmed by the opening, not a line
+        lacks = (min_px - (2 * half[p] - 1)) / 2
+        if lacks >= 0.5:
+            grow[p] = min(steps, max(1, math.ceil(lacks / (min_px / 2) * steps)))
+    out = ink.copy()
+    for step in range(1, steps + 1):
+        pick = (grow[parts] == step).astype(np.uint8)
+        if pick.any():
+            out |= cv2.dilate(pick, disk(max(1, min_px / 2 * step / steps)))
+    return out, int((grow > 0).sum())
+
+
 def mask_to_geom(mask, px_mm, H):
     """Binary mask -> shapely (mm, y up), holes preserved."""
     cs, hier = cv2.findContours(mask.astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
@@ -400,7 +435,7 @@ def build_parser():
     ap.add_argument("--no-mirror", action="store_true", help="don't mirror (the impression will read backwards)")
     ap.add_argument("--threshold", type=int, default=128)
     g = ap.add_argument_group("clay rules (fired mm)")
-    g.add_argument("--min-line", type=float, default=0.6, help="thinner lines get thickened; finer detail fills with clay")
+    g.add_argument("--min-line", type=float, default=0.6, help="thinner lines, dots and dashes get thickened to this")
     g.add_argument("--no-autofix", action="store_true", help="only warn, change nothing")
     g = ap.add_argument_group("stamp (green mm)")
     g.add_argument("--relief-depth", type=float, default=1.5)
@@ -441,23 +476,30 @@ def process(ink, name, a):
     ys, xs = np.nonzero(ink)
     ink_w, ink_h = xs.max() - xs.min() + 1, ys.max() - ys.min() + 1
     mm_per_px = a.size / {"width": ink_w, "height": ink_h, "max": max(ink_w, ink_h)}[a.fit]
+    # fine detail is kept and grown to a width that prints and stamps; only scan noise is dropped
+    min_px = a.min_line / mm_per_px
+    pad = int(math.ceil(min_px)) + 6
+    ink = cv2.copyMakeBorder(ink, pad, pad, pad, pad, cv2.BORDER_CONSTANT, value=0)
+    if not a.no_autofix:
+        ink, n = drop_specks(ink, 12, 0.2 * min_px)
+        if n:
+            fixes.append(f"{n} speck(s) removed")
+        before = cv2.connectedComponents(ink, connectivity=8)[0]
+        ink, n = thicken_fine(ink, min_px)
+        if n:
+            fixes.append(f"{n} fine detail(s) thickened to ~{a.min_line:g} mm")
+            if cv2.connectedComponents(ink, connectivity=8)[0] < before:
+                warns.append("some fine details ran together at this size; a bigger mark keeps them apart")
+    else:
+        n = thicken_fine(ink, min_px)[1]
+        if n:
+            warns.append(f"{n} detail(s) are thinner than {a.min_line:g} mm fired and may not stamp")
+    if not cv2.countNonZero(ink):
+        raise ValueError("only specks found; check --threshold")
     sw_mm = stroke_width_px(ink) * mm_per_px
-    target = a.min_line * 1.25
-    if sw_mm < a.min_line and not a.no_autofix:
-        ink = cv2.dilate(ink, disk(max(1, (target - sw_mm) / 2 / mm_per_px)))
-        fixes.append(f"lines thickened {sw_mm:.2f} -> ~{target:.2f} mm")
-        sw_mm = target
-    elif sw_mm < a.min_line:
-        warns.append(f"lines are {sw_mm:.2f} mm fired (< {a.min_line})")
 
     # ---- vector stage (fired mm, origin at the mark's lower-left)
     mark = mask_to_geom(ink, mm_per_px, ink.shape[0])
-    if not a.no_autofix:
-        n0 = len(polys(mark))
-        mark = opening(mark, a.min_line / 2 * 0.8)
-        mark = unary_union([p for p in polys(mark) if p.area > a.min_line ** 2])
-        if len(polys(mark)) < n0:
-            fixes.append(f"{n0 - len(polys(mark))} speck(s)/sub-{a.min_line:g} mm sliver(s) removed")
     if mark.is_empty:
         raise ValueError(f"nothing left of the mark at {a.size:g} mm; make it bigger or lower --min-line")
     mark = A.translate(mark, -mark.bounds[0], -mark.bounds[1])

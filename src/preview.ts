@@ -67,19 +67,25 @@ function drawParts(ctx: CanvasRenderingContext2D, parts: Swatch[], x0: number, x
 const png = (c: HTMLCanvasElement): Promise<Blob> =>
   new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("couldn't encode the preview"))), "image/png"));
 
-export function preview(r: Result, renders: HTMLCanvasElement[], a: Options): Promise<Blob> {
-  const W = 1700, H = 750, top = 78, bot = 672, pad = 20;
+/** `shot` is a 3D picture of the finished stamp; without one the page has three panels instead of four. */
+export function preview(r: Result, renders: HTMLCanvasElement[], a: Options, shot: HTMLCanvasElement | null): Promise<Blob> {
+  const W = 1700, H = 750, top = 78, bot = 672, pad = 20, n = shot ? 4 : 3, size = shot ? 15 : 17;
   const [c, ctx] = blank(W, H);
-  const xs = [0, 1, 2, 3].map((t) => pad + ((W - 2 * pad) * t) / 3);
-  const mid = [0, 1, 2].map((i) => (xs[i] + xs[i + 1]) / 2);
-  const [fw, fh] = r.firedMm;
+  const xs = Array.from({ length: n + 1 }, (_, t) => pad + ((W - 2 * pad) * t) / n);
+  const mid = xs.slice(0, n).map((x, i) => (x + xs[i + 1]) / 2);
+  const [fw, fh] = r.firedMm, e = r.stampMm;
   ["bisque", "underglaze wash + clear"].forEach((title, i) => {
     paste(ctx, renders[i], xs[i + 1] - xs[i] - pad, bot - top, mid[i], (top + bot) / 2);
-    label(ctx, mid[i], 16, `impression, fired, ${title}\nmark ${fw.toFixed(1)} x ${fh.toFixed(1)} mm (${(fw / 25.4).toFixed(2)} x ${(fh / 25.4).toFixed(2)} in)`, 17, "#000");
+    label(ctx, mid[i], 16, `impression, fired, ${title}\nmark ${fw.toFixed(1)} x ${fh.toFixed(1)} mm (${(fw / 25.4).toFixed(2)} x ${(fh / 25.4).toFixed(2)} in)`, size, "#000");
   });
   drawParts(ctx, r.parts, xs[2] + pad / 2, xs[3] - pad / 2, top, bot);
-  const e = r.stampMm;
-  label(ctx, mid[2], 16, `stamp face as printed (${a.noMirror ? "not " : ""}mirrored), handle behind in red\n${e[0].toFixed(1)} x ${e[1].toFixed(1)} mm, ${e[2].toFixed(1)} mm tall`, 17, "#000");
+  label(ctx, mid[2], 16, `stamp face as printed (${a.noMirror ? "not " : ""}mirrored)\nhandle behind in red`, size, "#000");
+  if (shot) {
+    paste(ctx, shot, xs[4] - xs[3] - pad, bot - top, mid[3], (top + bot) / 2);
+    label(ctx, mid[3], 16, `the printed stamp, face up\n${e[0].toFixed(1)} x ${e[1].toFixed(1)} mm, ${e[2].toFixed(1)} mm tall`, size, "#000");
+  } else {
+    label(ctx, mid[2], bot - 6, `${e[0].toFixed(1)} x ${e[1].toFixed(1)} mm, ${e[2].toFixed(1)} mm tall`, 14, "#444");
+  }
   let note = `${r.name}  |  ${a.mode}  |  shrink ${Math.round(a.shrink * 100)}%  |  relief ${a.reliefDepth} mm  |  notch on the handle = top of the mark`;
   if (r.fixes.length) note += "\n" + wrap("auto-fixes: " + r.fixes.join("; "), 190).join("\n");
   label(ctx, W / 2, bot + 16, note, 14, "#444");

@@ -6,7 +6,7 @@ Drop in the mark, set your clay's shrinkage and how big the mark should be on th
 
 - `stamp.stl`: one piece, with a handle, a back that flares out to the face, and the mark in relief. Print it handle-down; the flare is 45 degrees, so it needs no supports.
 - `mark.svg`: the mark as it will read on the fired pot, in fired mm
-- a preview of the impression in clay (bisque and underglaze-wash) plus the stamp face
+- a preview of the impression in clay (bisque and underglaze-wash), the stamp face, and a 3D picture of the printed stamp
 - a 3D viewer, and a zip of everything with a report
 
 The stamp is made larger by the clay's shrinkage and mirrored, so the impression comes out the right size and the right way round. A notch on the handle marks the top of the mark.
@@ -30,11 +30,11 @@ Try it with `examples/sample_mark.png`. A stamp takes about half a second.
 
 ## clay rules it enforces (fired sizes, adjustable)
 
-- lines under 0.6 mm get thickened; finer detail than that fills with clay
-- specks and slivers too small to stamp get dropped
+- any line, dot or dash under 0.6 mm gets thickened to 0.6 mm, each by just what it lacks. Nothing is thrown away; if details run together at a small size you get a warning
+- specks too small to be anything but scan noise get dropped
 - the relief tapers like a cutter blade: the tip is the mark's true size and the base is 0.5 mm wider per side, so fine lines don't snap off and the stamp lets go of the clay
 
-"warn only" turns the first two off and reports problems instead.
+"warn only" turns the first two off and reports thin detail instead.
 
 ## how it's put together
 
