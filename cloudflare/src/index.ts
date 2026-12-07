@@ -28,7 +28,14 @@ export class Stamp extends DurableObject<Env> {
       this.starting ??= this.startAndWaitForPort().finally(() => {
         this.starting = undefined;
       });
-      await this.starting;
+      try {
+        await this.starting;
+      } catch (error) {
+        // Without this the page gets a bare 500 and can't say what happened.
+        console.error("container did not start:", error);
+        const why = error instanceof Error ? error.message : String(error);
+        return Response.json({ detail: `the stamp maker didn't start: ${why}. try again in a minute.` }, { status: 503 });
+      }
     }
     const url = new URL(request.url);
     url.protocol = "http:";
@@ -79,9 +86,18 @@ export default {
   // static/ is served by the assets binding before this runs, so only /api/* gets here.
   // Every request goes to one named Durable Object, so there is exactly one container:
   // job status lives in that process's memory.
-  fetch(request: Request, env: Env): Response | Promise<Response> {
-    return new URL(request.url).pathname.startsWith("/api/")
-      ? env.STAMP.getByName("main").fetch(request)
-      : new Response("not found", { status: 404 });
+  async fetch(request: Request, env: Env): Promise<Response> {
+    if (!new URL(request.url).pathname.startsWith("/api/")) {
+      return Response.json({ detail: "not found" }, { status: 404 });
+    }
+    try {
+      return await env.STAMP.getByName("main").fetch(request);
+    } catch (error) {
+      // Anything the Durable Object throws (a reset during a deploy, an overload, a bug) would
+      // otherwise reach the page as a bare error with nothing to read.
+      console.error("request failed:", error);
+      const why = error instanceof Error ? error.message : String(error);
+      return Response.json({ detail: `the server hit an error: ${why}` }, { status: 500 });
+    }
   },
 } satisfies ExportedHandler<Env>;
