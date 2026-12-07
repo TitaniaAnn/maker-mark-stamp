@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>maker mark stamp</title>
+<meta name="description" content="Turn your maker's mark into a 3D-printable clay stamp, sized for your clay's shrinkage and mirrored. Runs in your browser; the mark never leaves your computer.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header>
+  <h1>maker mark stamp</h1>
+  <p>your mark in, a clay stamp out. runs in your browser; the mark never leaves your computer.</p>
+</header>
+
+<main>
+  <form class="panel" id="form">
+    <div id="drop">
+      <div id="dropMsg"><b>drop your mark here</b><br><small>or click to choose. PNG or JPEG, dark mark on white, ~600 px across.</small></div>
+      <input type="file" id="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" hidden>
+    </div>
+
+    <fieldset>
+      <legend>clay</legend>
+      <div class="row"><label>shrinkage %<span>wet to final fire</span></label><input type="number" name="shrink_pct" value="12" step="0.1" min="0" max="30" required></div>
+      <div class="row"><label>mark size, mm<span>on the fired pot</span></label><input type="number" name="size" value="20" step="1" min="5" max="100"></div>
+      <div class="row"><label>size applies to</label>
+        <select name="fit"><option value="max">longest side</option><option value="width">width</option><option value="height">height</option></select></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>stamp</legend>
+      <div class="row"><label>the mark is<span>in the clay</span></label>
+        <select name="mode"><option value="raised">pressed in</option><option value="recessed">left standing proud</option></select></div>
+      <div class="row"><label>stamp face</label>
+        <select name="shape"><option value="outline">follows the mark</option><option value="round">round</option><option value="rect">rectangle</option></select></div>
+      <div class="row"><label>margin, mm<span>face beyond the mark</span></label><input type="number" name="margin" value="1.5" step="0.5" min="0" max="10"></div>
+      <div class="row"><label>relief depth, mm</label><input type="number" name="relief_depth" value="1.5" step="0.1" min="0.3" max="5"></div>
+    </fieldset>
+
+    <details>
+      <summary>clay rules + handle</summary>
+      <fieldset>
+        <div class="row"><label>min line width, mm<span>thinner gets thickened</span></label><input type="number" name="min_line" value="0.6" step="0.1" min="0.2" max="3"></div>
+        <div class="row"><label>handle diameter, mm<span>shrinks to fit a small face</span></label><input type="number" name="handle" value="14" step="1" min="6" max="40"></div>
+        <div class="row"><label>handle height, mm</label><input type="number" name="handle_height" value="25" step="1" min="5" max="60"></div>
+        <div class="row"><label>ink threshold<span>0-255, darker = ink</span></label><input type="number" name="threshold" value="128" step="1" min="1" max="254"></div>
+        <label class="check"><input type="checkbox" name="no_mirror"> don't mirror (reads backwards in clay)</label>
+        <label class="check"><input type="checkbox" name="no_autofix"> warn only, don't auto-fix</label>
+      </fieldset>
+    </details>
+
+    <button class="primary" id="go" disabled>make the stamp</button>
+    <div id="status"></div>
+    <div class="bar" id="bar" hidden><div></div></div>
+  </form>
+
+  <section>
+    <div id="toolbar" hidden>
+      <span class="count" id="count"></span>
+      <button class="ghost" id="zip" type="button">download everything (.zip)</button>
+    </div>
+    <div id="grid"><div class="empty"><b>no stamp yet.</b><br>you get one printable stamp, sized up for your clay's shrinkage and mirrored so the mark reads the right way round, plus a preview of the impression.</div></div>
+  </section>
+</main>
+
+<div id="modal">
+  <div class="box">
+    <div class="top">
+      <b id="mTitle"></b>
+      <span class="seg" id="mSeg"></span>
+      <button class="ghost" id="mClose">close</button>
+    </div>
+    <div class="stage" id="mStage"><span class="hint" id="mHint"></span></div>
+  </div>
+</div>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
