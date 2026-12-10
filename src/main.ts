@@ -1,6 +1,7 @@
 // The page: pick a mark, set the options, hand the pixels to a worker, show the stamp.
 // Nothing is uploaded anywhere; the files exist only as blobs in this tab.
 
+import { spawn } from "./spawn";
 import "./style.css";
 import { DEFAULTS, type Options } from "./engine/stamp";
 import { preview, toCanvas } from "./preview";
@@ -109,7 +110,7 @@ form.onsubmit = async (ev) => {
     const name = file.name.replace(/\.[^.]*$/, "").replace(/[^\w.-]+/g, "_").replace(/^_+|_+$/g, "") || "mark";
     reset();
     const job: Job = { ...img, name, threshold, options: a };
-    worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+    worker = spawn();
     worker.onerror = (e) => fail(e.message || "the stamp maker couldn't start");
     worker.onmessage = (m: MessageEvent<Reply>) => {
       const msg = m.data;

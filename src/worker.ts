@@ -9,12 +9,15 @@ import { inkFromRgba } from "./engine/raster";
 import { makeStamp, toSvg } from "./engine/stamp";
 import type { Job, Reply } from "./protocol";
 
+// Set by the page when it had to start this worker from a blob (see spawn.ts).
+const base = (self as { WORKER_BASE?: string }).WORKER_BASE ?? import.meta.url;
+
 const post = (m: Reply, transfer: Transferable[] = []): void => (self as unknown as Worker).postMessage(m, transfer);
 
 self.onmessage = async (ev: MessageEvent<Job>) => {
   const job = ev.data;
   try {
-    const wasm = await Module({ locateFile: () => wasmUrl });
+    const wasm = await Module({ locateFile: () => new URL(wasmUrl, base).href });
     wasm.setup();
     useManifold(wasm);
     const ink = inkFromRgba(new Uint8ClampedArray(job.rgba), job.width, job.height, job.threshold);
